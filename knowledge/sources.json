@@ -1,0 +1,11 @@
+{
+  "_catatan": "Commit repo sumber saat kartu di knowledge/sistem/ terakhir diverifikasi. Agent (mode daily) memberi tanda bila file penting di repo itu berubah sesudahnya. Naikkan setelah kartu diperbarui.",
+  "watchPaths": ["docs/project-memory/", "supabase/migrations/", "supabase/functions/", "vercel.json", "CLAUDE.md", ".github/workflows/", "package.json"],
+  "repos": {
+    "villa":        { "card": "sistem/villa.md",        "verifiedCommit": "ac249ab11a7413da1bfd1774604bcc6550ca10f2", "verifiedAt": "2026-12-06" },
+    "Mkhsistem":    { "card": "sistem/mkhsistem.md",    "verifiedCommit": "7c68d52a9d05e006390ea44bc8147be7934a0d9a", "verifiedAt": "2026-12-06" },
+    "mkh-properti": { "card": "sistem/mkh-properti.md", "verifiedCommit": "1ef7a731f5e6f78637ce19e02cb78b073a44cceb", "verifiedAt": "2026-12-06" },
+    "loonars":      { "card": "sistem/loonars.md",      "verifiedCommit": "fb042ab67f3c4245e8398874d767d21f5d3b2b15", "verifiedAt": "2026-12-06" },
+    "Istri":        { "card": "sistem/istri.md",        "verifiedCommit": "a5596bacfec252e97b8b4df38a505576f2cef0ec", "verifiedAt": "2026-12-06" }
+  }
+}

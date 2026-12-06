@@ -111,6 +111,27 @@ begin
       ) x
     $q$ into extra;
     result := result || jsonb_build_object('http_24h', extra);
+
+    -- Contoh error per kelompok (status + potongan pesan) dan menit
+    -- kejadiannya, supaya agent bisa mencocokkan ke jadwal cron pengirimnya.
+    -- Angka diganti '#' agar pesan sejenis terkelompok; dipotong 160 karakter.
+    execute $q$
+      select coalesce(jsonb_agg(x order by x.n desc), '[]'::jsonb)
+      from (
+        select coalesce(status_code::text, 'timeout/error') as status,
+               left(regexp_replace(coalesce(nullif(error_msg, ''), content, ''), '[0-9]+(\.[0-9]+)?', '#', 'g'), 160) as sample,
+               count(*) as n,
+               jsonb_agg(distinct extract(minute from created)::int) as minutes,
+               jsonb_agg(distinct extract(hour from created)::int) as hours
+        from net._http_response
+        where created > now() - interval '24 hours'
+          and (status_code is null or status_code >= 500)
+        group by 1, 2
+        order by 3 desc
+        limit 5
+      ) x
+    $q$ into extra;
+    result := result || jsonb_build_object('http_errors', extra);
   end if;
 
   -- Percobaan login gagal (hanya angka, tanpa email/IP). Dinamis karena

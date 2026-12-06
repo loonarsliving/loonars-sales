@@ -1,6 +1,5 @@
 {
   "_catatan": "Konfigurasi Security Agent. Tidak boleh berisi rahasia — rahasia hanya di GitHub Secrets. Lihat agent/RULES.md.",
-
   "limits": {
     "httpTimeoutMs": 10000,
     "httpRetries": 1,
@@ -10,43 +9,121 @@
     "cronLookbackDays": 6,
     "cronGraceMinutes": 15
   },
-
   "healthChecks": [
-    { "name": "MK Connect (Mkhsistem) /api/health", "url": "https://mkh.haluoleo.id/api/health", "expectJson": "status=ok" },
-    { "name": "Villa (living)", "url": "https://living.haluoleo.id/" },
-    { "name": "MKH Property (finance)", "url": "https://finance.haluoleo.id/" },
-    { "name": "Loonars website", "url": "https://www.loonars.id/" }
+    {
+      "name": "MK Connect (Mkhsistem) /api/health",
+      "url": "https://mkh.haluoleo.id/api/health",
+      "expectJson": "status=ok"
+    },
+    {
+      "name": "Villa (living)",
+      "url": "https://living.haluoleo.id/"
+    },
+    {
+      "name": "MKH Property (finance)",
+      "url": "https://finance.haluoleo.id/"
+    },
+    {
+      "name": "Loonars website",
+      "url": "https://www.loonars.id/"
+    }
   ],
-
   "databases": [
     {
       "name": "loonars-private-living (villa, MK Connect, Istri, loonars)",
       "ref": "svcmybsziaelwwdrnzcv",
       "secretEnv": "DB_URL_MAIN",
       "loginFailAlertPerIpPerHour": 20,
-      "loginFailAlert24h": 200
+      "loginFailAlert24h": 200,
+      "defaultCronOwner": "Mkhsistem"
     },
     {
       "name": "mkh-properti / loonars2",
       "ref": "gluoioiimapyhchdasfl",
-      "secretEnv": "DB_URL_MKH"
+      "secretEnv": "DB_URL_MKH",
+      "defaultCronOwner": "mkh-properti"
     }
   ],
-
   "repos": [
-    { "name": "villa",        "path": "repos/villa",        "appDir": "src/app", "hosts": ["living.haluoleo.id"] },
-    { "name": "Mkhsistem",    "path": "repos/Mkhsistem",    "appDir": "app",     "hosts": ["mkh.haluoleo.id"] },
-    { "name": "mkh-properti", "path": "repos/mkh-properti", "appDir": "src/app", "hosts": ["finance.haluoleo.id"] },
-    { "name": "loonars",      "path": "repos/loonars",      "appDir": "app",     "hosts": ["www.loonars.id", "loonars.id"] },
-    { "name": "Istri",        "path": "repos/Istri",        "appDir": "src/app", "hosts": [] }
+    {
+      "name": "villa",
+      "path": "repos/villa",
+      "appDir": "src/app",
+      "hosts": [
+        "living.haluoleo.id"
+      ],
+      "productionBranch": "main"
+    },
+    {
+      "name": "Mkhsistem",
+      "path": "repos/Mkhsistem",
+      "appDir": "app",
+      "hosts": [
+        "mkh.haluoleo.id"
+      ],
+      "productionBranch": "claude/mk-connect-app-o9zw2p"
+    },
+    {
+      "name": "mkh-properti",
+      "path": "repos/mkh-properti",
+      "appDir": "src/app",
+      "hosts": [
+        "finance.haluoleo.id"
+      ],
+      "productionBranch": "main"
+    },
+    {
+      "name": "loonars",
+      "path": "repos/loonars",
+      "appDir": "app",
+      "hosts": [
+        "www.loonars.id",
+        "loonars.id"
+      ],
+      "productionBranch": "main"
+    },
+    {
+      "name": "Istri",
+      "path": "repos/Istri",
+      "appDir": "src/app",
+      "hosts": [],
+      "productionBranch": "claude/reminder-finance-app-yveciz"
+    }
   ],
-
   "cronHelpers": {
     "_catatan": "Fungsi SQL pembungkus HTTP. 'repo' = repo tempat rute tujuannya; null = tujuan di luar repo (tidak bisa diverifikasi dari sini).",
-    "automation_post": { "repo": "Mkhsistem" },
-    "villa_cron_post": { "repo": null, "target": "villa-api (Supabase Edge Function, di luar repo)" }
+    "automation_post": {
+      "repo": "Mkhsistem"
+    },
+    "villa_cron_post": {
+      "repo": "villa",
+      "sourceFile": "supabase/functions/villa-api/index.ts",
+      "target": "villa-api (Edge Function; salinan di repo villa disinkron manual)"
+    }
   },
-
   "owner": "loonarsliving",
-  "reportIssueTitle": "🛡️ Laporan Security Agent"
+  "reportIssueTitle": "🛡️ Laporan Security Agent",
+  "cronOwnership": {
+    "_catatan": "Pola (regex) pada perintah/nama job untuk menebak repo pemilik cron. Yang tidak cocok jatuh ke defaultCronOwner database-nya.",
+    "villa": [
+      "living\\.haluoleo\\.id",
+      "villa_cron_post",
+      "functions/v1/villa-api"
+    ],
+    "Istri": [
+      "\\bistri_",
+      "^istri-"
+    ],
+    "mkh-properti": [
+      "cfo_briefing",
+      "loonars2_"
+    ]
+  },
+  "edgeFunctionSources": {
+    "_catatan": "Edge Function yang salinan kodenya ada di repo: dicek dengan mencari string path di file sumber.",
+    "villa-api": {
+      "repo": "villa",
+      "sourceFile": "supabase/functions/villa-api/index.ts"
+    }
+  }
 }

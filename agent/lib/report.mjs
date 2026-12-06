@@ -46,6 +46,33 @@ export class Findings {
   }
 }
 
+const RUNBOOK = {
+  Uptime: "uptime",
+  Cron: "cron",
+  "Cron mati": "cron-mati",
+  "Cron → target hilang": "cron-target-hilang",
+  "Cron Vercel": "cron-vercel",
+  "Cron yatim": "cron-yatim",
+  "API error": "api-error",
+  "Keamanan data": "keamanan-data",
+  Login: "login",
+  "Kebocoran rahasia": "kebocoran-rahasia",
+  Dependensi: "dependensi",
+  "Workflow terjadwal": "workflow",
+  Database: "database",
+  Pengetahuan: "pengetahuan-usang",
+  Agent: "agent",
+};
+
+export function runbookLink(area) {
+  const anchor = RUNBOOK[area] ?? "";
+  const base =
+    process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY
+      ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/blob/main/knowledge/RUNBOOK.md`
+      : "knowledge/RUNBOOK.md";
+  return `[cara benahi](${base}${anchor ? `#${anchor}` : ""})`;
+}
+
 const esc = (s) => String(s).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 
 export function toMarkdown(findings, { mode, startedAt, redact }) {
@@ -70,10 +97,10 @@ export function toMarkdown(findings, { mode, startedAt, redact }) {
   if (findings.items.length === 0) {
     lines.push("✅ Tidak ada temuan.");
   } else {
-    lines.push("| Tingkat | Area | Temuan | Detail |");
-    lines.push("|---|---|---|---|");
+    lines.push("| Tingkat | Area | Temuan | Detail | Tindakan |");
+    lines.push("|---|---|---|---|---|");
     for (const f of findings.sorted()) {
-      lines.push(`| ${SEVERITY[f.severity].label} | ${esc(f.area)} | ${esc(f.title)} | ${esc(f.detail)} |`);
+      lines.push(`| ${SEVERITY[f.severity].label} | ${esc(f.area)} | ${esc(f.title)} | ${esc(f.detail)} | ${runbookLink(f.area)} |`);
     }
   }
 

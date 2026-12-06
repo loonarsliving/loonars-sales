@@ -7,6 +7,7 @@
 // quick  (tiap 3 jam): uptime + kesehatan cron + error HTTP + RLS/login
 // daily  (1×/hari)   : quick + cron mati + cron→target hilang + cron Vercel
 //                      + rute cron yatim + workflow terjadwal + scan rahasia
+//                      + kesegaran basis pengetahuan (knowledge/)
 // weekly (1×/minggu) : daily + npm audit dependensi produksi
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -29,6 +30,7 @@ import {
   checkVercelCrons,
   scanSecrets,
 } from "./lib/repo-checks.mjs";
+import { checkKnowledgeFreshness } from "./lib/knowledge-checks.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const arg = (name, def) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? def;
@@ -109,6 +111,7 @@ async function main() {
       if (level >= 2) auditDependencies(repo, findings);
     }
     if (!allDbsRead) findings.skip("Cron yatim", "butuh akses ke semua database agar tidak salah tandai");
+    await checkKnowledgeFreshness(join(here, "..", "knowledge"), config, process.env.AGENT_REPO_TOKEN, findings);
   }
 }
 

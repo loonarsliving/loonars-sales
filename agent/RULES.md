@@ -39,7 +39,8 @@ ringan per hari** di seluruh sistem. Sebagai pembanding, satu cron
 |---|---|
 | quick | Uptime & `/api/health` · cron pg_cron gagal / macet (tidak jalan sesuai jadwal) · error 5xx/timeout panggilan HTTP dari cron (pg_net) · tabel `public` tanpa RLS · lonjakan login gagal (brute force) |
 | daily | + cron **nonaktif** yang masih terdaftar · cron **aktif yang memanggil fungsi/rute yang sudah dihapus** · cron Vercel yang menunjuk rute hilang · rute `api/cron/*` yang tidak dijadwalkan di mana pun · workflow GitHub terjadwal yang gagal · kebocoran rahasia di repo (service_role key, private key, token) |
-| weekly | + `npm audit` dependensi produksi (celah kritis/tinggi) |
+| daily (lanjutan) | + kesegaran `knowledge/` (1 request GitHub compare per repo) |
+| weekly | + `npm audit` dependensi produksi (celah kritis/tinggi) + perbarui `knowledge/generated/` dari kode (commit otomatis, hanya bila repo private) |
 
 ## 4. Tingkat temuan & notifikasi
 

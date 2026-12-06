@@ -7,10 +7,10 @@ import { execFileSync } from "node:child_process";
 
 import { parseCron, previousFire } from "../lib/cron-expr.mjs";
 import { Findings, toMarkdown } from "../lib/report.mjs";
-import { analyzeCronHealth, analyzeCronTargets, analyzeHttp, analyzeSecurity } from "../lib/db-checks.mjs";
+import { analyzeCronHealth, analyzeCronTargets, analyzeHttp, analyzeSecurity, suspectJobs } from "../lib/db-checks.mjs";
 import { routeExists, scanSecrets } from "../lib/repo-checks.mjs";
 
-const cfg = { limits: { cronLookbackDays: 6, cronGraceMinutes: 15 }, cronHelpers: { automation_post: { repo: "Mkhsistem" }, villa_cron_post: { repo: null, target: "villa-api" } } };
+const cfg = { limits: { cronLookbackDays: 6, cronGraceMinutes: 15 }, cronHelpers: { automation_post: { repo: "Mkhsistem" }, villa_cron_post: { repo: "villa", sourceFile: "supabase/functions/villa-api/index.ts" } }, edgeFunctionSources: { "villa-api": { repo: "villa", sourceFile: "supabase/functions/villa-api/index.ts" } } };
 const db = { name: "test-db" };
 
 test("parseCron: daftar, rentang, langkah, hari 7 = Minggu", () => {
@@ -132,12 +132,32 @@ test("analyzeCronTargets terhadap repo asli (bila tersedia)", { skip: !process.e
     cron_jobs: [
       ...paths.map((p) => ({ jobname: p, active: true, command: `select public.automation_post('${p}', '{}'::jsonb, 30000);` })),
       ...urls.map((u) => ({ jobname: u, active: true, command: `select net.http_get( url := 'https://living.haluoleo.id/api/cron/${u}', headers := '{}')` })),
-      { jobname: "vcp", active: true, command: "select public.villa_cron_post('/cron/auto-checkout', 60000);" },
+      ...["check-payment-email", "amenities-malam", "auto-checkout", "cleaning-calls", "expire-pending-bookings", "info-malam", "promo-low-season"].map((p) => ({ jobname: p, active: true, command: `select public.villa_cron_post('/cron/${p}', 60000);` })),
+      { jobname: "push", active: true, command: "select net.http_post( url := 'https://svcmybsziaelwwdrnzcv.supabase.co/functions/v1/villa-api/bridge/push-unsynced-bookings', body := '{}')" },
+      { jobname: "palsu", active: true, command: "select public.villa_cron_post('/cron/sudah-dihapus');" },
     ],
   };
   const f = new Findings();
   analyzeCronTargets(db, snap, cfg, repos, f);
-  console.log(f.items.map((i) => i.title).join("\n") || "(semua target cron ditemukan)");
-  assert.equal(f.skipped.length, 1);
+  // Semua target cron produksi ditemukan; hanya target palsu yang tertangkap.
+  assert.deepEqual(f.items.map((i) => i.title), ["test-db: cron `palsu` memanggil `/cron/sudah-dihapus` yang tidak ditemukan di villa/supabase/functions/villa-api/index.ts"]);
 });
 
+
+test("analyzeHttp melacak cron pengirim error dari pola menit (kasus nyata 2026-12-06)", () => {
+  const jobs = [
+    { jobname: "villa-sync-cloudbeds-el", schedule: "2,12,22,32,42,52 * * * *", active: true, command: "select net.http_get( url := 'https://living.haluoleo.id/api/cron/sync-cloudbeds-el')" },
+    { jobname: "villa-sync-cloudbeds-reservations", schedule: "*/10 * * * *", active: true, command: "select net.http_get( url := 'https://living.haluoleo.id/api/cron/sync-cloudbeds-reservations')" },
+    { jobname: "ai-job-dispatch-pending", schedule: "*/1 * * * *", active: true, command: "select public.ai_job_dispatch_pending();" },
+  ];
+  assert.deepEqual(suspectJobs(jobs, [2, 12, 22, 32, 42, 52], [4, 5, 10]), ["villa-sync-cloudbeds-el"]);
+  const f = new Findings();
+  analyzeHttp(db, {
+    cron_jobs: jobs,
+    http_24h: [{ status: "200", count: 545 }, { status: "502", count: 36 }],
+    http_errors: [{ status: "502", n: 36, minutes: [2, 12, 22, 32, 42, 52], hours: [4, 5, 6, 7, 8, 9, 10], sample: '{"error":"Cloudbeds menolak semua kunci Excellent Living","status":401}' }],
+  }, f);
+  assert.equal(f.items.length, 1);
+  assert.match(f.items[0].title, /36× HTTP 502 .* cron `villa-sync-cloudbeds-el`/);
+  assert.match(f.items[0].detail, /menolak semua kunci/);
+});

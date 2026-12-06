@@ -17,7 +17,7 @@ on:
         options: [quick, daily, weekly]
 
 permissions:
-  contents: read
+  contents: write   # hanya untuk memperbarui knowledge/generated/ (mode weekly)
   issues: write
 
 concurrency:
@@ -45,7 +45,9 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: agent
+          sparse-checkout: |
+            agent
+            knowledge
 
       - uses: actions/setup-node@v4
         with:
@@ -102,3 +104,20 @@ jobs:
           DB_CA_CERT: ${{ secrets.DB_CA_CERT }}
           AGENT_WORKDIR: ${{ github.workspace }}
         run: node agent/run.mjs --mode=${{ steps.mode.outputs.mode }}
+
+      # Mingguan: perbarui inventaris otomatis basis pengetahuan dari kode
+      # terbaru kelima repo. Hanya bila repo private (isi arsitektur sensitif).
+      - name: Perbarui knowledge/generated
+        if: always() && steps.mode.outputs.mode == 'weekly' && steps.vis.outputs.private == 'true'
+        env:
+          AGENT_WORKDIR: ${{ github.workspace }}
+          DB_URL_MAIN: ${{ secrets.DB_URL_MAIN }}
+          DB_URL_MKH: ${{ secrets.DB_URL_MKH }}
+          DB_CA_CERT: ${{ secrets.DB_CA_CERT }}
+        run: |
+          node agent/knowledge.mjs
+          git add knowledge/generated
+          if git diff --cached --quiet; then echo "Tidak ada perubahan."; exit 0; fi
+          git -c user.name="security-agent[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "knowledge: perbarui inventaris otomatis ($(date -u +%F))"
+          git push
