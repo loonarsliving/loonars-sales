@@ -1,0 +1,104 @@
+name: Security Agent
+
+# Berjalan di server GitHub (bukan server Loonars). Beban ke sistem produksi
+# per run: ≤ 12 GET ringan + 1 query per database. Lihat agent/RULES.md.
+on:
+  schedule:
+    - cron: "37 */3 * * *"   # quick  — tiap 3 jam
+    - cron: "47 20 * * *"    # daily  — 04:47 WITA, jam sepi
+    - cron: "17 21 * * 0"    # weekly — Senin 05:17 WITA
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "quick | daily | weekly"
+        required: true
+        default: quick
+        type: choice
+        options: [quick, daily, weekly]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: security-agent
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Tentukan mode
+        id: mode
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          case "$SCHEDULE" in
+            "47 20 * * *") mode=daily ;;
+            "17 21 * * 0") mode=weekly ;;
+            "") mode="${INPUT_MODE:-quick}" ;;
+            *) mode=quick ;;
+          esac
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: agent
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: agent/package-lock.json
+
+      - run: npm ci --omit=dev --no-audit --no-fund
+        working-directory: agent
+
+      # Repo lain hanya di-checkout untuk mode daily/weekly (shallow, depth 1).
+      # Butuh secret AGENT_REPO_TOKEN (fine-grained PAT, Contents + Actions: read-only).
+      - name: Checkout villa
+        if: steps.mode.outputs.mode != 'quick'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with: { repository: loonarsliving/villa, token: "${{ secrets.AGENT_REPO_TOKEN }}", path: repos/villa, fetch-depth: 1, persist-credentials: false }
+      - name: Checkout Mkhsistem
+        if: steps.mode.outputs.mode != 'quick'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with: { repository: loonarsliving/Mkhsistem, token: "${{ secrets.AGENT_REPO_TOKEN }}", path: repos/Mkhsistem, fetch-depth: 1, persist-credentials: false }
+      - name: Checkout mkh-properti
+        if: steps.mode.outputs.mode != 'quick'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with: { repository: loonarsliving/mkh-properti, token: "${{ secrets.AGENT_REPO_TOKEN }}", path: repos/mkh-properti, fetch-depth: 1, persist-credentials: false }
+      - name: Checkout loonars
+        if: steps.mode.outputs.mode != 'quick'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with: { repository: loonarsliving/loonars, token: "${{ secrets.AGENT_REPO_TOKEN }}", path: repos/loonars, fetch-depth: 1, persist-credentials: false }
+      - name: Checkout Istri
+        if: steps.mode.outputs.mode != 'quick'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with: { repository: loonarsliving/Istri, token: "${{ secrets.AGENT_REPO_TOKEN }}", path: repos/Istri, fetch-depth: 1, persist-credentials: false }
+
+      - name: Cek apakah repo ini private
+        id: vis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name=security-agent -f color=b60205 >/dev/null 2>&1 || true
+
+      - name: Jalankan Security Agent
+        env:
+          REPO_IS_PRIVATE: ${{ steps.vis.outputs.private }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AGENT_REPO_TOKEN: ${{ secrets.AGENT_REPO_TOKEN }}
+          DB_URL_MAIN: ${{ secrets.DB_URL_MAIN }}
+          DB_URL_MKH: ${{ secrets.DB_URL_MKH }}
+          DB_CA_CERT: ${{ secrets.DB_CA_CERT }}
+          AGENT_WORKDIR: ${{ github.workspace }}
+        run: node agent/run.mjs --mode=${{ steps.mode.outputs.mode }}

@@ -1,0 +1,17 @@
+{
+  "name": "loonars-security-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agent keamanan & kestabilan (hanya-baca) untuk sistem Loonars",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "quick": "node run.mjs --mode=quick",
+    "daily": "node run.mjs --mode=daily",
+    "weekly": "node run.mjs --mode=weekly",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}

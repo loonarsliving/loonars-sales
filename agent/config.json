@@ -1,0 +1,52 @@
+{
+  "_catatan": "Konfigurasi Security Agent. Tidak boleh berisi rahasia — rahasia hanya di GitHub Secrets. Lihat agent/RULES.md.",
+
+  "limits": {
+    "httpTimeoutMs": 10000,
+    "httpRetries": 1,
+    "httpRetryDelayMs": 3000,
+    "httpSlowMs": 4000,
+    "maxHttpRequestsPerRun": 12,
+    "cronLookbackDays": 6,
+    "cronGraceMinutes": 15
+  },
+
+  "healthChecks": [
+    { "name": "MK Connect (Mkhsistem) /api/health", "url": "https://mkh.haluoleo.id/api/health", "expectJson": "status=ok" },
+    { "name": "Villa (living)", "url": "https://living.haluoleo.id/" },
+    { "name": "MKH Property (finance)", "url": "https://finance.haluoleo.id/" },
+    { "name": "Loonars website", "url": "https://www.loonars.id/" }
+  ],
+
+  "databases": [
+    {
+      "name": "loonars-private-living (villa, MK Connect, Istri, loonars)",
+      "ref": "svcmybsziaelwwdrnzcv",
+      "secretEnv": "DB_URL_MAIN",
+      "loginFailAlertPerIpPerHour": 20,
+      "loginFailAlert24h": 200
+    },
+    {
+      "name": "mkh-properti / loonars2",
+      "ref": "gluoioiimapyhchdasfl",
+      "secretEnv": "DB_URL_MKH"
+    }
+  ],
+
+  "repos": [
+    { "name": "villa",        "path": "repos/villa",        "appDir": "src/app", "hosts": ["living.haluoleo.id"] },
+    { "name": "Mkhsistem",    "path": "repos/Mkhsistem",    "appDir": "app",     "hosts": ["mkh.haluoleo.id"] },
+    { "name": "mkh-properti", "path": "repos/mkh-properti", "appDir": "src/app", "hosts": ["finance.haluoleo.id"] },
+    { "name": "loonars",      "path": "repos/loonars",      "appDir": "app",     "hosts": ["www.loonars.id", "loonars.id"] },
+    { "name": "Istri",        "path": "repos/Istri",        "appDir": "src/app", "hosts": [] }
+  ],
+
+  "cronHelpers": {
+    "_catatan": "Fungsi SQL pembungkus HTTP. 'repo' = repo tempat rute tujuannya; null = tujuan di luar repo (tidak bisa diverifikasi dari sini).",
+    "automation_post": { "repo": "Mkhsistem" },
+    "villa_cron_post": { "repo": null, "target": "villa-api (Supabase Edge Function, di luar repo)" }
+  },
+
+  "owner": "loonarsliving",
+  "reportIssueTitle": "🛡️ Laporan Security Agent"
+}

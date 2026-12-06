@@ -1,0 +1,5 @@
+# Situs sales statis tidak butuh kode agent. Jangan ikut dipublikasikan.
+agent/
+.github/
+README.md
+CLAUDE.md
