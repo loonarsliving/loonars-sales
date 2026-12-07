@@ -60,7 +60,8 @@ Bukan kerusakan. Cari di `CURRENT_STATE.md` repo itu apakah dipicu manual/dari s
 2. Buka log tujuan pada jam itu: rute `living.haluoleo.id` / `mkh.haluoleo.id` → Vercel Logs; `functions/v1/...` → Supabase Logs → Edge Functions.
 3. Pesan "Cloudbeds menolak … kunci" (401) → kunci API Cloudbeds kedaluwarsa/dicabut: owner membuat kunci baru (`cbat_…`) di akun Cloudbeds terkait, pasang di Vercel env (`CLOUDBEDS_API_KEY…`), redeploy.
 4. "Timeout … DNS time" → masalah jaringan/DNS sesaat dari Supabase; abaikan bila sekali-sekali, selidiki bila berulang.
-5. 502/504 dari Vercel tanpa pesan aplikasi → fungsi melewati batas waktu: cek `maxDuration` rute itu dan `timeout_milliseconds` di perintah cron.
+5. **Timeout ke `/api/ai/process-job` belum tentu gagal.** Pemanggil (`automation_post`) hanya menunggu 25 detik, padahal rute itu boleh jalan 120 detik (`maxDuration`). Job AI yang lama (mis. `investor_intelligence_refresh`, `cashflow_intelligence_refresh` tiap Senin 08.30–08.45 WITA) tercatat "timeout" walau selesai. Cek hasil sebenarnya: `select job_type, status, last_error from public.ai_job_queue where created_at > now() - interval '3 hours';` — `succeeded` berarti aman. Alarm WA "Otomasi gagal terkirim" (`check_automation_health`, migrasi Mkhsistem 0176) ikut menghitung timeout ini.
+6. 502/504 dari Vercel tanpa pesan aplikasi → fungsi melewati batas waktu: cek `maxDuration` rute itu dan `timeout_milliseconds` di perintah cron.
 
 ## keamanan-data
 **Gejala:** tabel `public` tanpa RLS.

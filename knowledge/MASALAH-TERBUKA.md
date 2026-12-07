@@ -47,6 +47,12 @@ Dari `mkh-properti`: Meja Kerja AI CFO (2026-11-01, migrasi 0058 belum diterapka
 Dari `Mkhsistem`: jembatan mutasi bank villa (2026-10-29), lead WA iklan Jogja (0303, 2026-10-25).
 Status tiap item bisa sudah berubah — cek bagian terkait di CURRENT_STATE repo masing-masing.
 
+## 🟡 6b. Alarm palsu "Otomasi gagal terkirim" (/api/ai/process-job)
+- 2026-12-07 09.30–09.47 WITA: 21 panggilan tercatat timeout, tetapi **semua job AI di `ai_job_queue` berstatus `succeeded`**. Penyebab: `automation_post(..., 25000)` menunggu 25 dtk, rute boleh 120 dtk; job mingguan Senin (investor & cashflow intelligence) lebih lama dari 25 dtk. Gemini sempat "circuit breaker open" lalu pulih lewat retry.
+- `/api/ai/process-job` **penting** (semua job AI MK Connect, termasuk balasan AI WhatsApp ke lead) — jangan dimatikan.
+- **Usulan perbaikan (menunggu owner, perubahan fungsi DB Mkhsistem):** naikkan timeout pemanggilan process-job ke 120000 ms, atau alarm tidak menghitung timeout bila job-nya akhirnya `succeeded`.
+- **Sumber:** `automation_dispatch_log` & `ai_job_queue` 2026-12-07; `Mkhsistem/supabase/migrations/0176_automation_hardening.sql`; `app/api/ai/process-job/route.ts` (`maxDuration = 120`).
+
 ## 🔵 7. 19 cron nonaktif masih terdaftar di DB Utama
 `ai-daily-motivation`, `attendance-checkin-reminder-daily`, `attendance-forgot-checkout-daily`, `construction-progress-assessment-dispatch`, `construction-progress-report`, `construction-target-reminder-daily`, `construction-tukang-teaching-daily`, `construction-weekly-report`, `crm-ad-lead-monitoring-15min`, `crm-promo-cadence-dispatch`, `crm-promo-sends-worker`, `crm-sales-conduct-monitoring-hourly`, `friday-executive-briefing-daily`, `friday-holding-briefing-daily`, `istri-wa-daily-tip`, `istri-wa-reminders`, `istri-wife-daily-digest`, `markom-content-publish-worker`, `markom-reconcile-zernio-publish-status`.
 Tidak membebani server. Bersihkan lewat migrasi setelah dipastikan tidak dipakai — [RUNBOOK#cron-mati](RUNBOOK.md#cron-mati).
